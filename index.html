@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nesting Planner</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --bg:#f2f2f7; --card:#ffffff; --ink:#1d1d1f; --muted:#6e6e73;
+    --line:#e5e5ea; --hair:#ececf0; --accent:#007aff; --green:#34c759;
+    --field:#f5f5f7; --err-bg:#fdeded; --err-ink:#b3261e; --info-bg:#eef4ff; --info-ink:#1d4ed8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1320px;margin:0 auto;padding:28px 24px 64px;}
+  h1{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:0 0 4px;}
+  .sub{color:var(--muted);margin:0 0 22px;font-size:14px;}
+  .card{background:var(--card);border-radius:18px;padding:20px 22px;margin-bottom:18px;
+    box-shadow:0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);}
+  .cardHead{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin-bottom:14px;}
+  h2{font-size:17px;font-weight:600;letter-spacing:-.01em;margin:0;}
+  h3{font-size:14px;font-weight:600;margin:0 0 8px;}
+  .cardSub{font-size:13px;color:var(--muted);}
+  .settings-grid{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end;}
+  .grp{display:flex;gap:12px;padding:12px 16px;background:var(--field);border-radius:14px;align-items:flex-end;flex-wrap:wrap;}
+  .grp .cap{font-size:11px;color:var(--muted);align-self:center;text-transform:uppercase;
+    letter-spacing:.06em;margin-right:4px;font-weight:600;}
+  .fld{display:flex;flex-direction:column;gap:4px;}
+  .fld label{font-size:11px;color:var(--muted);letter-spacing:.02em;}
+  .fld input{width:92px;padding:7px 10px;border:1px solid transparent;border-radius:10px;
+    font:inherit;background:#fff;box-shadow:inset 0 0 0 1px var(--line);}
+  .fld input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--accent);}
+  .seg{display:inline-flex;background:#e9e9ee;border-radius:11px;padding:2px;}
+  .seg button{border:none;background:transparent;padding:7px 16px;border-radius:9px;
+    font:inherit;font-weight:500;color:var(--ink);cursor:pointer;}
+  .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.14);font-weight:600;}
+  button{font:inherit;cursor:pointer;}
+  .btn{border:none;border-radius:980px;padding:10px 22px;font-weight:600;}
+  .btn.primary{background:var(--accent);color:#fff;}
+  .btn.primary:hover{background:#0071e3;}
+  .btn.secondary{background:#e9e9ee;color:var(--accent);}
+  .btn.secondary:hover{background:#e2e2e8;}
+  .btn.small{padding:6px 16px;font-size:13px;}
+  .sw{position:relative;display:inline-block;width:42px;height:26px;vertical-align:middle;}
+  .sw input{opacity:0;width:0;height:0;position:absolute;}
+  .sw .kn{position:absolute;inset:0;background:#d9d9de;border-radius:999px;transition:background .2s;cursor:pointer;}
+  .sw .kn:before{content:"";position:absolute;width:22px;height:22px;left:2px;top:2px;background:#fff;
+    border-radius:50%;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s;}
+  .sw input:checked + .kn{background:var(--green);}
+  .sw input:checked + .kn:before{transform:translateX(16px);}
+  .sw input:disabled + .kn{opacity:.35;cursor:not-allowed;}
+  .sw.sm{width:34px;height:20px;vertical-align:-5px;}
+  .sw.sm .kn:before{width:16px;height:16px;}
+  .sw.sm input:checked + .kn:before{transform:translateX(14px);}
+  table.tbl{width:100%;border-collapse:collapse;font-size:13px;}
+  table.tbl th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+    text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:600;}
+  table.tbl td{padding:6px 8px;border-bottom:1px solid var(--hair);vertical-align:middle;}
+  table.tbl input[type=text]{min-width:120px;width:100%;}
+  table.tbl input[type=text].pn{min-width:110px;}
+  table.tbl input[type=number]{width:70px;}
+  table.tbl input,table.tbl select{padding:6px 8px;border:1px solid transparent;border-radius:9px;
+    font:inherit;background:var(--field);}
+  table.tbl input:focus,table.tbl select:focus{outline:none;box-shadow:0 0 0 2px var(--accent);background:#fff;}
+  table.tbl input.cost{width:90px;}
+  table.tbl input.mg{width:52px;background:#eef4ff;}
+  .qty input{width:56px;}
+  .route{font-size:11px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap;}
+  .route.slab{background:#e8f0fe;color:#1746a2;}
+  .route.circle{background:#e8f7ee;color:#116b42;}
+  .route.bar{background:#f3eafd;color:#5f2ea6;}
+  .route.none{background:var(--err-bg);color:var(--err-ink);}
+  .del{color:#c2c2c7;background:none;border:none;font-size:16px;padding:2px 6px;border-radius:6px;}
+  .del:hover{color:var(--err-ink);}
+  .footNote{font-size:12px;color:var(--muted);margin-top:10px;}
+  .cards{display:flex;flex-wrap:wrap;gap:12px;}
+  .stat{flex:1 1 155px;min-width:155px;background:var(--field);border-radius:14px;padding:14px 16px;}
+  .stat .v{font-size:22px;font-weight:700;letter-spacing:-.02em;}
+  .stat .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:3px;font-weight:600;}
+  .stat .d{font-size:12px;color:var(--muted);margin-top:3px;}
+  .msg{border-radius:12px;padding:10px 14px;margin-top:12px;font-size:13px;}
+  .msg.err{background:var(--err-bg);color:var(--err-ink);}
+  .msg.info{background:var(--info-bg);color:var(--info-ink);}
+  .slabCard{margin-bottom:18px;}
+  .slabHead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;flex-wrap:wrap;gap:6px;}
+  .slabHead .t{font-weight:600;font-size:14px;}
+  .slabHead .u{color:var(--muted);font-size:12px;}
+  svg.slab{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:12px;}
+  .stackRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;}
+  .stackBox{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px 6px;}
+  .stackBox .st{font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:12px;color:var(--muted);}
+  .legend .sw2{display:inline-block;width:11px;height:11px;border-radius:3.5px;margin-right:5px;vertical-align:-1px;border:1px solid rgba(0,0,0,.22);}
+  table.bar{border-collapse:collapse;font-size:13px;margin-bottom:14px;min-width:560px;}
+  table.bar th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+    text-align:left;padding:6px 16px 6px 0;border-bottom:1px solid var(--line);font-weight:600;}
+  table.bar td{padding:6px 16px 6px 0;border-bottom:1px solid var(--hair);}
+  table.bar tr.total td{font-weight:700;border-top:2px solid var(--line);border-bottom:none;}
+  .note{font-size:12px;color:var(--muted);margin-top:10px;}
+  .stockFlex{display:flex;gap:24px;flex-wrap:wrap;}
+  .stockCol{flex:1 1 420px;min-width:380px;}
+  .barTypeBlock{margin-bottom:20px;}
+  @media (max-width:800px){ .settings-grid{gap:10px;} .fld input{width:76px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Nesting Planner</h1>
+  <p class="sub">Plate nesting, thickness stacking and round bar planning for precision machined components</p>
+
+  <!-- SETTINGS -->
+  <div class="card">
+    <div class="settings-grid">
+      <div class="grp">
+        <span class="cap">Cutting</span>
+        <div class="fld"><label>Part spacing (mm)</label><input type="number" id="spacing" value="10" min="0" title="Gap between profile cuts"></div>
+        <div class="fld"><label>Edge margin (mm)</label><input type="number" id="edge" value="10" min="0"></div>
+        <div class="fld"><label>Slice spacing (mm)</label><input type="number" id="gap" value="12" min="0" title="Allowance between two stacked parts: wire-cut kerf plus taper of the OP1 profile cut through the plate thickness"></div>
+        <div class="fld"><label>Face skin (mm/face)</label><input type="number" id="skin" value="3" min="0" title="Allowance at BOTH the top and bottom plate faces when a section is sliced"></div>
+        <div class="fld"><label>Bar cut-off (mm)</label><input type="number" id="barCut" value="5" min="0"></div>
+      </div>
+      <div class="grp">
+        <span class="cap">Drawing</span>
+        <div class="fld"><label>Author</label><input type="text" id="author" value="" placeholder="Your name" style="width:150px"></div>
+        <div class="fld"><label>Date</label><input type="date" id="drawDate" style="width:140px"></div>
+      </div>
+      <div class="grp">
+        <span class="cap">Production</span>
+        <div class="fld"><label>Sets</label><input type="number" id="sets" value="12" min="1"></div>
+        <div class="fld"><label>Set order</label>
+          <div class="seg" id="modeSeg">
+            <button type="button" data-v="serial" class="on" title="Set 1 is nested first, then set 2, and so on. Stacking never mixes sets.">Serial</button>
+            <button type="button" data-v="mixed" title="All sets mixed freely for maximum material efficiency.">Optimized</button>
+          </div>
+        </div>
+      </div>
+      <button class="btn primary" onclick="recalc()">Calculate</button>
+      <button class="btn secondary" onclick="exportDXF()">Export DXF</button>
+      <button class="btn secondary" onclick="saveProject()" title="Download all inputs as a project file">Save Project</button>
+      <button class="btn secondary" onclick="document.getElementById('openFile').click()" title="Open a saved project file and restore every number">Open Project</button>
+      <input type="file" id="openFile" accept=".json,application/json" style="display:none">
+    </div>
+  </div>
+
+  <!-- STOCK -->
+  <div class="card">
+    <div class="cardHead"><h2>Stock Catalog</h2><span class="cardSub">Available purchase options; parts are routed to the cheapest stock they fit</span></div>
+    <div class="stockFlex">
+      <div class="stockCol">
+        <h3>Plate Types</h3>
+        <table class="tbl"><thead><tr>
+          <th>#</th><th>Length</th><th>Width</th><th>Thickness</th><th>Material</th><th>Cost (INR/kg)</th><th></th>
+        </tr></thead><tbody id="plateStockBody"></tbody></table>
+        <div style="margin-top:10px"><button class="btn secondary small" onclick="addPlateStock()">+ Add Plate Type</button></div>
+      </div>
+      <div class="stockCol">
+        <h3>Round Bar Types</h3>
+        <table class="tbl"><thead><tr>
+          <th>#</th><th>Diameter</th><th>Length</th><th>Material</th><th>Cost (INR/kg)</th><th></th>
+        </tr></thead><tbody id="barStockBody"></tbody></table>
+        <div style="margin-top:10px"><button class="btn secondary small" onclick="addBarStock()">+ Add Bar Type</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PARTS -->
+  <div class="card">
+    <div class="cardHead"><h2>Part List</h2><span class="cardSub">Raw material required per set</span></div>
+    <div style="overflow-x:auto">
+      <table class="tbl">
+        <thead><tr>
+          <th>Part</th><th>Part Number</th><th>Type</th>
+          <th>Dim 1</th><th>+ Mgn</th><th>Dim 2</th><th>+ Mgn</th><th>Dim 3</th><th>+ Mgn</th>
+          <th>Qty / Set</th>
+          <th style="white-space:nowrap">Stack&nbsp;
+            <label class="sw sm" title="Master switch: toggle stacking for ALL parts at once (per-part switches below still work individually)">
+              <input type="checkbox" id="stackAll"><span class="kn"></span>
+            </label>
+          </th>
+          <th>Routing</th><th></th>
+        </tr></thead>
+        <tbody id="partsBody"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px"><button class="btn secondary small" onclick="addPart()">+ Add Part</button></div>
+    <p class="footNote">Dimensions are the finished part sizes; the margin beside each dimension is added internally to obtain the raw material size used for nesting, routing and costing. Routing is automatic: each part goes to the cheapest stock its RM size fits. Stacked parts share one profile cut and are then wire-cut into slices; every stacked part must fit completely inside the section footprint, largest at the bottom. In Serial mode, stacking never combines different sets.</p>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="card">
+    <div class="cardHead"><h2>Summary</h2></div>
+    <div class="cards" id="statCards"></div>
+    <div style="overflow-x:auto;margin-top:14px"><table class="bar" id="costTable"></table></div>
+    <div id="messages"></div>
+  </div>
+
+  <!-- 3D VIEW -->
+  <div class="card">
+    <div class="cardHead"><h2>3D View</h2><span class="cardSub">drag to rotate · scroll to zoom · right-drag or shift-drag to pan · hover for part info</span></div>
+    <div style="display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px">
+      <div class="fld"><label>Plate</label><select id="plate3dSel" style="padding:7px 10px;border:1px solid transparent;border-radius:10px;font:inherit;background:#fff;box-shadow:inset 0 0 0 1px var(--line)"></select></div>
+      <div class="fld" style="flex:1;max-width:300px"><label>Explode slices</label><input type="range" id="explode" min="0" max="100" value="0" style="width:100%;accent-color:var(--accent)"></div>
+    </div>
+    <div id="view3d" style="position:relative;width:100%;height:520px;background:#e8ebf0;border-radius:14px;overflow:hidden">
+      <div id="tip3d" style="position:absolute;display:none;background:rgba(29,29,31,.92);color:#fff;font-size:12px;line-height:1.5;padding:7px 11px;border-radius:9px;pointer-events:none;z-index:5;white-space:pre"></div>
+    </div>
+  </div>
+
+  <!-- PLATES -->
+  <div class="card">
+    <div class="cardHead"><h2>Plate Nesting</h2><span class="cardSub" id="slabSub"></span></div>
+    <div id="slabArea"></div>
+    <div class="legend" id="legend"></div>
+    <p class="note">Operation 1 is the profile cut shown in plan view. Sections marked with a letter are wire-cut into slices (Operation 2), and each slice with several parts is profile-cut again (Operation 3) — the elevation and per-slice cutting plans appear below each plate.</p>
+  </div>
+
+  <!-- BAR -->
+  <div class="card">
+    <div class="cardHead"><h2>Round Bar Stock</h2><span class="cardSub" id="barSub"></span></div>
+    <div style="overflow-x:auto"><table class="bar" id="barTable"></table></div>
+    <div id="barViz"></div>
+    <div class="legend" id="barLegend"></div>
+    <p class="note" id="barNote"></p>
+  </div>
+
+  <p class="footNote">All dimensions in millimeters. Mass computed from each stock's material density.</p>
+</div>
+
+<script>
+"use strict";
+const EPS = 1e-6;
+
+/* --------------------- material database (g/cm3) ------------------------ */
+const MATERIALS = [
+  ["Super Invar 32-5", 8.15], ["Invar 36", 8.05], ["Kovar (ASTM F-15)", 8.36],
+  ["Titanium Ti-6Al-4V", 4.43], ["Aluminium 6061-T6", 2.70], ["Aluminium 7075-T6", 2.81],
+  ["Aluminium 2024-T3", 2.78], ["Magnesium AZ31B", 1.77], ["Stainless 304", 8.00],
+  ["Stainless 316", 8.00], ["Stainless 17-4 PH", 7.75], ["Stainless 15-5 PH", 7.78],
+  ["Alloy Steel 4140", 7.85], ["Maraging Steel 300", 8.10], ["Inconel 718", 8.19],
+  ["Inconel 625", 8.44], ["Monel 400", 8.80], ["Beryllium Copper C17200", 8.25],
+  ["Brass C360", 8.50], ["Copper C101", 8.94],
+];
+function densityOf(name){ const m = MATERIALS.find(([n]) => n === name); return m ? m[1] : 8.15; }
+function matOptions(sel){ return MATERIALS.map(([n]) => `<option value="${n}" ${n===sel?'selected':''}>${n}</option>`).join(''); }
+const inr = x => 'INR ' + Math.round(x).toLocaleString('en-IN');
+
+/* ------------------------------ default data ---------------------------- */
+/* Sample data below is generic demo content — replace it with your own parts
+   and stock, or use Save Project / Open Project to manage real datasets. */
+let plateStocks = [
+  { L:2000, W:1000, T:100, mat:"Aluminium 6061-T6", cost:800 },
+];
+let barStocks = [
+  { dia:20, len:3000, mat:"Aluminium 6061-T6", cost:800 },
+  { dia:32, len:3000, mat:"Aluminium 6061-T6", cost:800 },
+];
+/* d1..d3 = ORIGINAL part dimensions; m1..m3 = machining margins per axis.
+   Raw material size used everywhere internally = dim + margin.
+   Round parts: d1/m1 = diameter, d2/m2 = length. */
+let parts = [
+  {name:"Example Base Plate",  pn:"SAMPLE-001", type:"plate", d1:300, d2:200, d3:25, m1:10, m2:10, m3:8,  qty:1, stack:true},
+  {name:"Example Cover Plate", pn:"SAMPLE-002", type:"plate", d1:280, d2:180, d3:15, m1:10, m2:10, m3:8,  qty:1, stack:true},
+  {name:"Example Bracket",     pn:"SAMPLE-003", type:"plate", d1:120, d2:80,  d3:40, m1:10, m2:10, m3:10, qty:2, stack:true},
+  {name:"Example Disc",        pn:"SAMPLE-004", type:"round", d1:90,  d2:20,  d3:0,  m1:10, m2:8,  m3:0,  qty:1, stack:true},
+  {name:"Example Pin",         pn:"SAMPLE-005", type:"round", d1:8,   d2:40,  d3:0,  m1:1,  m2:5,  m3:0,  qty:6, stack:false},
+];
+function rmDims(p){
+  if (p.type === 'round') return { dia:(p.d1||0)+(p.m1||0), len:(p.d2||0)+(p.m2||0) };
+  return [ (p.d1||0)+(p.m1||0), (p.d2||0)+(p.m2||0), (p.d3||0)+(p.m3||0) ];
+}
+let uid = 0;
+parts.forEach(p => p.id = ++uid);
+plateStocks.forEach(s => s.id = ++uid);
+barStocks.forEach(s => s.id = ++uid);
+
+function colorFor(i){ return `hsl(${(i*47+10)%360} 62% 81%)`; }
+function strokeFor(i){ return `hsl(${(i*47+10)%360} 45% 42%)`; }
+function color3d(i){ return `hsl(${(i*47+10)%360}, 62%, 76%)`; }    // comma syntax for three.js
+function stroke3d(i){ return `hsl(${(i*47+10)%360}, 45%, 38%)`; }
+
+/* ------------------------------- settings ------------------------------- */
+let mode = 'serial';
+document.querySelectorAll('#modeSeg button').forEach(b =>
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#modeSeg button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); mode = b.dataset.v; scheduleRecalc();
+  }));
+
+function S(){
+  const g = id => Math.max(0, parseFloat(document.getElementById(id).value) || 0);
+  return {
+    spacing:g('spacing'), edge:g('edge'), gap:g('gap'), skin:g('skin'), barCut:g('barCut'),
+    sets:Math.max(1, Math.round(g('sets'))), mode,
+    author:(document.getElementById('author').value || '').trim(),
+    drawDate:document.getElementById('drawDate').value || new Date().toISOString().slice(0,10)
+  };
+}
+
+/* ------------------------------ stock UI -------------------------------- */
+function renderStockTables(){
+  const pb = document.getElementById('plateStockBody');
+  pb.innerHTML = '';
+  plateStocks.forEach((s, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:var(--muted)">P${i+1}</td>
+      <td><input type="number" data-f="L" value="${s.L}" min="1"></td>
+      <td><input type="number" data-f="W" value="${s.W}" min="1"></td>
+      <td><input type="number" data-f="T" value="${s.T}" min="1"></td>
+      <td><select data-f="mat">${matOptions(s.mat)}</select></td>
+      <td><input type="number" class="cost" data-f="cost" value="${s.cost}" min="0"></td>
+      <td><button class="del" onclick="rmPlateStock(${s.id})" ${plateStocks.length<2?'disabled':''}>✕</button></td>`;
+    tr.querySelectorAll('input,select').forEach(el =>
+      el.addEventListener('input', () => { s[el.dataset.f] = el.dataset.f==='mat' ? el.value : (parseFloat(el.value)||0); scheduleRecalc(); }));
+    pb.appendChild(tr);
+  });
+  const bb = document.getElementById('barStockBody');
+  bb.innerHTML = '';
+  barStocks.forEach((s, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:var(--muted)">B${i+1}</td>
+      <td><input type="number" data-f="dia" value="${s.dia}" min="0.1" step="0.1"></td>
+      <td><input type="number" data-f="len" value="${s.len}" min="1"></td>
+      <td><select data-f="mat">${matOptions(s.mat)}</select></td>
+      <td><input type="number" class="cost" data-f="cost" value="${s.cost}" min="0"></td>
+      <td><button class="del" onclick="rmBarStock(${s.id})">✕</button></td>`;
+    tr.querySelectorAll('input,select').forEach(el =>
+      el.addEventListener('input', () => { s[el.dataset.f] = el.dataset.f==='mat' ? el.value : (parseFloat(el.value)||0); scheduleRecalc(); }));
+    bb.appendChild(tr);
+  });
+}
+function addPlateStock(){ plateStocks.push({id:++uid, L:2000, W:1000, T:100, mat:"Aluminium 6061-T6", cost:800}); renderStockTables(); scheduleRecalc(); }
+function rmPlateStock(id){ if (plateStocks.length<2) return; plateStocks = plateStocks.filter(s=>s.id!==id); renderStockTables(); scheduleRecalc(); }
+function addBarStock(){ barStocks.push({id:++uid, dia:16, len:3000, mat:"Aluminium 6061-T6", cost:800}); renderStockTables(); scheduleRecalc(); }
+function rmBarStock(id){ barStocks = barStocks.filter(s=>s.id!==id); renderStockTables(); scheduleRecalc(); }
+
+/* ------------------------------- parts UI ------------------------------- */
+function renderTable(){
+  const tb = document.getElementById('partsBody');
+  tb.innerHTML = '';
+  parts.forEach(p => {
+    const tr = document.createElement('tr');
+    const isRound = p.type === 'round';
+    tr.innerHTML = `
+      <td><input type="text" data-f="name" value="${escapeHtml(p.name)}"></td>
+      <td><input type="text" data-f="pn" class="pn" value="${escapeHtml(p.pn||'')}"></td>
+      <td><select data-f="type">
+        <option value="plate" ${!isRound?'selected':''}>Plate/Block</option>
+        <option value="round" ${isRound?'selected':''}>Round</option>
+      </select></td>
+      <td><input type="number" data-f="d1" value="${p.d1}" min="0" title="${isRound?'Original diameter Ø':'Original dimension 1'}"></td>
+      <td><input type="number" class="mg" data-f="m1" value="${p.m1||0}" min="0" step="0.5" title="Margin added on ${isRound?'diameter':'dimension 1'} (RM = ${isRound?'Ø':''}${(p.d1||0)+(p.m1||0)})"></td>
+      <td><input type="number" data-f="d2" value="${p.d2}" min="0" title="${isRound?'Original length':'Original dimension 2'}"></td>
+      <td><input type="number" class="mg" data-f="m2" value="${p.m2||0}" min="0" step="0.5" title="Margin added on ${isRound?'length':'dimension 2'} (RM = ${(p.d2||0)+(p.m2||0)})"></td>
+      <td><input type="number" data-f="d3" value="${isRound?'':p.d3}" min="0" ${isRound?'disabled':''}></td>
+      <td><input type="number" class="mg" data-f="m3" value="${isRound?'':(p.m3||0)}" min="0" step="0.5" ${isRound?'disabled':''} title="Margin added on dimension 3 (RM = ${(p.d3||0)+(p.m3||0)})"></td>
+      <td class="qty"><input type="number" data-f="qty" value="${p.qty}" min="0" step="1"></td>
+      <td><label class="sw" title="Stack parts in the plate thickness (sliced apart by wire cut)"><input type="checkbox" id="stack-${p.id}" data-f="stack" ${p.stack?'checked':''}><span class="kn"></span></label></td>
+      <td><span class="route" id="route-${p.id}">—</span></td>
+      <td><button class="del" title="Remove part" onclick="removePart(${p.id})">✕</button></td>`;
+    tr.querySelectorAll('input,select').forEach(el => {
+      el.addEventListener('input', () => {
+        const f = el.dataset.f;
+        if (f === 'stack'){ p.stack = el.checked; refreshStackAll(); }
+        else if (f === 'name') p.name = el.value;
+        else if (f === 'pn') p.pn = el.value;
+        else if (f === 'type') { p.type = el.value; renderTable(); }
+        else p[f] = parseFloat(el.value) || 0;
+        scheduleRecalc();
+      });
+    });
+    tb.appendChild(tr);
+  });
+  if (typeof refreshStackAll === 'function' && document.getElementById('stackAll')) try{ refreshStackAll(); }catch(e){}
+}
+function addPart(){
+  parts.push({id:++uid, name:"New Part", pn:"", type:"plate", d1:100, d2:100, d3:20, m1:10, m2:10, m3:8, qty:1, stack:true});
+  renderTable(); scheduleRecalc();
+}
+function removePart(id){ parts = parts.filter(p => p.id !== id); renderTable(); scheduleRecalc(); }
+function escapeHtml(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* --------------------------- MaxRects packing --------------------------- */
+function newBin(w, h){ return { w, h, free:[{x:0,y:0,w,h}], used:[] }; }
+function findPos(bin, w, h){
+  let best = null;
+  for (const fr of bin.free){
+    const opts = (Math.abs(w-h) < EPS) ? [[w,h,false]] : [[w,h,false],[h,w,true]];
+    for (const [pw,ph,rot] of opts){
+      if (pw <= fr.w + EPS && ph <= fr.h + EPS){
+        const ss = Math.min(fr.w - pw, fr.h - ph);
+        const ls = Math.max(fr.w - pw, fr.h - ph);
+        if (!best || ss < best.ss - EPS || (Math.abs(ss-best.ss)<EPS && ls < best.ls)){
+          best = {x:fr.x, y:fr.y, w:pw, h:ph, rot, ss, ls};
+        }
+      }
+    }
+  }
+  return best;
+}
+function contains(a, b){
+  return b.x >= a.x - EPS && b.y >= a.y - EPS &&
+         b.x + b.w <= a.x + a.w + EPS && b.y + b.h <= a.y + a.h + EPS;
+}
+function placeInBin(bin, node){
+  const nf = [];
+  for (const fr of bin.free){
+    if (node.x >= fr.x + fr.w - EPS || node.x + node.w <= fr.x + EPS ||
+        node.y >= fr.y + fr.h - EPS || node.y + node.h <= fr.y + EPS){
+      nf.push(fr); continue;
+    }
+    if (node.x > fr.x + EPS)                 nf.push({x:fr.x, y:fr.y, w:node.x - fr.x, h:fr.h});
+    if (node.x + node.w < fr.x + fr.w - EPS) nf.push({x:node.x + node.w, y:fr.y, w:fr.x + fr.w - node.x - node.w, h:fr.h});
+    if (node.y > fr.y + EPS)                 nf.push({x:fr.x, y:fr.y, w:fr.w, h:node.y - fr.y});
+    if (node.y + node.h < fr.y + fr.h - EPS) nf.push({x:fr.x, y:node.y + node.h, w:fr.w, h:fr.y + fr.h - node.y - node.h});
+  }
+  const keep = [];
+  for (let i=0;i<nf.length;i++){
+    let dead = false;
+    for (let j=0;j<nf.length && !dead;j++){
+      if (i===j) continue;
+      if (contains(nf[j], nf[i])){
+        const eq = contains(nf[i], nf[j]);
+        if (!(eq && i < j)) dead = true;
+      }
+    }
+    if (!dead) keep.push(nf[i]);
+  }
+  bin.free = keep;
+  bin.used.push(node);
+}
+function packAll(items, uw, uh){
+  const bins = [], oversize = [];
+  for (const it of items){
+    const fitsAny = (it.w <= uw + EPS && it.h <= uh + EPS) || (it.h <= uw + EPS && it.w <= uh + EPS);
+    if (!fitsAny){ oversize.push(it); continue; }
+    let bi = -1, pos = null;
+    bins.forEach((b, i) => {
+      const p = findPos(b, it.w, it.h);
+      if (p && (!pos || p.ss < pos.ss - EPS || (Math.abs(p.ss-pos.ss)<EPS && p.ls < pos.ls))){ pos = p; bi = i; }
+    });
+    if (!pos){
+      bins.push(newBin(uw, uh));
+      bi = bins.length - 1;
+      pos = findPos(bins[bi], it.w, it.h);
+    }
+    placeInBin(bins[bi], Object.assign({item:it}, pos));
+  }
+  return { bins, oversize };
+}
+
+/* ----------------------- routing and orientation ------------------------ */
+function pickOrient(p, stock, cfg){
+  const uw = stock.L - 2*cfg.edge, uh = stock.W - 2*cfg.edge;
+  const fitsArea = (a,b) => (a<=uw+EPS && b<=uh+EPS) || (b<=uw+EPS && a<=uh+EPS);
+  if (p.type === 'round'){
+    const rd = rmDims(p);
+    if (rd.dia <= 0 || rd.len <= 0) return null;
+    if (rd.len > stock.T + EPS) return null;
+    if (!fitsArea(rd.dia, rd.dia)) return null;
+    return { fw:rd.dia, fh:rd.dia, t:rd.len, shape:'circle' };
+  }
+  const dims = rmDims(p);
+  if (dims.some(d => d <= 0)) return null;
+  const cands = [];
+  for (let i=0;i<3;i++){
+    const t = dims[i];
+    if (t > stock.T + EPS) continue;
+    const fw = dims[(i+1)%3], fh = dims[(i+2)%3];
+    if (!fitsArea(fw, fh)) continue;
+    cands.push({ fw, fh, t, shape:'rect' });
+  }
+  if (!cands.length) return null;
+  // stackable parts lie flat (min thickness) to enable slicing; others take min footprint
+  cands.sort((a,b) => p.stack ? (a.t - b.t || a.fw*a.fh - b.fw*b.fh)
+                              : (a.fw*a.fh - b.fw*b.fh || a.t - b.t));
+  return cands[0];
+}
+
+/* Assign each part to the cheapest stock it fits. */
+function routeParts(cfg, collect){
+  const plateJobs = plateStocks.map(() => []);   // [{p, idx, orient}]
+  const barJobs = barStocks.map(() => []);       // [{p, idx}]
+  parts.forEach((p, idx) => {
+    const qty = Math.round(p.qty);
+    const route = (cls, txt) => { if (collect) collect.routes.set(p.id, [cls, txt]); };
+    if (qty <= 0){ route('none', 'qty 0'); return; }
+
+    if (p.type === 'round'){
+      // bar candidates: bar diameter >= RM diameter (original + margin)
+      const rd = rmDims(p);
+      let best = -1, bestCost = Infinity;
+      barStocks.forEach((b, bi) => {
+        if (b.dia + EPS < rd.dia || rd.len + cfg.barCut > b.len + EPS) return;
+        const c = b.dia*b.dia*densityOf(b.mat)*b.cost;   // relative piece cost
+        if (c < bestCost){ bestCost = c; best = bi; }
+      });
+      if (best >= 0){
+        barJobs[best].push({ p, idx });
+        route('bar', `Ø${barStocks[best].dia} bar`);
+        return;
+      }
+    }
+    // plate candidates
+    let best = -1, bestCost = Infinity, bestOrient = null;
+    plateStocks.forEach((s, si) => {
+      const o = pickOrient(p, s, cfg);
+      if (!o) return;
+      const c = s.T*densityOf(s.mat)*s.cost;   // cost per footprint area
+      if (c < bestCost){ bestCost = c; best = si; bestOrient = o; }
+    });
+    if (best < 0){
+      if (collect) collect.problems.push(`${p.name}: does not fit any plate type (check thickness and footprint) and no bar is large enough.`);
+      route('none', 'no fit');
+      return;
+    }
+    if (p.type === 'round' && collect)
+      collect.infos.push(`${p.name}: RM Ø${rmDims(p).dia} exceeds all bar diameters, cut from plate P${best+1} as disc`);
+    plateJobs[best].push({ p, idx, orient: bestOrient });
+    route(p.type === 'round' ? 'circle' : 'slab', p.type === 'round' ? `Disc · P${best+1}` : `Plate P${best+1}`);
+  });
+  return { plateJobs, barJobs };
+}
+
+/* -------------------- 3D section building (stacking) -------------------- */
+/* A section is one OP1 profile cut through the full plate thickness.
+   OP2 slices it into layers; each layer (slice) is a mini-plate that gets its
+   own OP3 profile cut, so a slice can hold SEVERAL parts nested in 2D. */
+function circleHolds(sec, q){
+  const d = sec.FW;
+  if (q.shape === 'circle') return q.fw <= d + EPS;
+  return Math.hypot(q.fw, q.fh) <= d + EPS;
+}
+function tryInsert(bin, w, h){
+  const pos = findPos(bin, w, h);
+  if (pos) placeInBin(bin, pos);
+  return pos;
+}
+function buildSectionsGroup(stock, jobs, cfg, setNo, qtyMult){
+  const pieces = [];
+  jobs.forEach(({p, idx, orient}) => {
+    const n = Math.round(p.qty) * qtyMult;
+    for (let k=0;k<n;k++)
+      pieces.push({ fw:orient.fw, fh:orient.fh, t:orient.t, shape:orient.shape,
+        stack:p.stack, partIdx:idx, name:p.name, pn:p.pn||'', setNo });
+  });
+  pieces.sort((a,b) => b.fw*b.fh - a.fw*a.fh || b.t - a.t);
+  const sections = [];
+  for (const piece of pieces){
+    let placed = false;
+    if (piece.stack){
+      for (const sec of sections){
+        if (!sec.stackable) continue;
+        if (sec.baseShape === 'circle'){
+          // circular section: one centered part per slice
+          if (!circleHolds(sec, piece)) continue;
+          const need = 2*cfg.skin + sec.sumT + piece.t + sec.layers.length*cfg.gap;
+          if (need <= stock.T + EPS){
+            sec.layers.push({ t:piece.t, parts:[{ pc:piece, x:(sec.FW-piece.fw)/2, y:(sec.FH-piece.fh)/2, w:piece.fw, h:piece.fh }] });
+            sec.sumT += piece.t; placed = true;
+          }
+          if (placed) break;
+          continue;
+        }
+        // quick reject: piece footprint must fit the section at all
+        const fitsFp = (piece.fw <= sec.FW + EPS && piece.fh <= sec.FH + EPS) ||
+                       (piece.fh <= sec.FW + EPS && piece.fw <= sec.FH + EPS);
+        if (!fitsFp) continue;
+        // (a) try existing slices (beyond the base slice), allowing thickness growth within budget
+        for (let k=1; k<sec.layers.length && !placed; k++){
+          const layer = sec.layers[k];
+          const grow = Math.max(0, piece.t - layer.t);
+          if (grow > 0){
+            const need = 2*cfg.skin + (sec.sumT + grow) + (sec.layers.length - 1)*cfg.gap;
+            if (need > stock.T + EPS) continue;
+          }
+          const pos = tryInsert(layer.bin, piece.fw + cfg.spacing, piece.fh + cfg.spacing);
+          if (pos){
+            layer.parts.push({ pc:piece, x:pos.x, y:pos.y, w:pos.w - cfg.spacing, h:pos.h - cfg.spacing });
+            if (grow > 0){ sec.sumT += grow; layer.t = piece.t; }
+            placed = true;
+          }
+        }
+        // (b) open a new slice in this section
+        if (!placed){
+          const need = 2*cfg.skin + sec.sumT + piece.t + sec.layers.length*cfg.gap;
+          if (need <= stock.T + EPS){
+            const bin = newBin(sec.FW + cfg.spacing, sec.FH + cfg.spacing);
+            const pos = tryInsert(bin, piece.fw + cfg.spacing, piece.fh + cfg.spacing);
+            if (pos){
+              sec.layers.push({ t:piece.t, bin, parts:[{ pc:piece, x:pos.x, y:pos.y, w:pos.w - cfg.spacing, h:pos.h - cfg.spacing }] });
+              sec.sumT += piece.t; placed = true;
+            }
+          }
+        }
+        if (placed) break;
+      }
+    }
+    if (!placed){
+      sections.push({ FW:piece.fw, FH:piece.fh, baseShape:piece.shape, setNo,
+        stackable:piece.stack, sumT:piece.t,
+        layers:[{ t:piece.t, base:true, parts:[{ pc:piece, x:0, y:0, w:piece.fw, h:piece.fh }] }] });
+    }
+  }
+  return sections;
+}
+function buildSections(stock, jobs, cfg, nSets){
+  let sections = [];
+  if (cfg.mode === 'serial'){
+    for (let s=1; s<=nSets; s++) sections.push(...buildSectionsGroup(stock, jobs, cfg, s, 1));
+  } else {
+    sections = buildSectionsGroup(stock, jobs, cfg, 0, nSets);
+  }
+  return sections.map(sec => Object.assign(sec, { w: sec.FW + cfg.spacing, h: sec.FH + cfg.spacing }));
+}
+
+/* ---------------------------- bar bin packing ---------------------------- */
+function packBarType(stock, jobs, cfg, nSets){
+  const pieces = [];
+  jobs.forEach(({p, idx}) => {
+    const rd = rmDims(p);
+    const n = Math.round(p.qty) * nSets;
+    for (let k=0;k<n;k++) pieces.push({ len:rd.len, dia:rd.dia, idx, name:p.name, pn:p.pn||'' });
+  });
+  pieces.sort((a,b) => b.len - a.len);
+  const bars = [];
+  let totalLen = 0;
+  for (const pc of pieces){
+    const need = pc.len + cfg.barCut;
+    totalLen += need;
+    let placed = false;
+    for (const bar of bars){
+      if (bar.used + need <= stock.len + EPS){ bar.pieces.push(pc); bar.used += need; placed = true; break; }
+    }
+    if (!placed) bars.push({ pieces:[pc], used:need });
+  }
+  return { stock, pieces, bars, totalLen };
+}
+
+/* -------------------------------- compute -------------------------------- */
+let lastResult = null;
+function recalc(){
+  const cfg = S();
+  const collect = { problems:[], infos:[], routes:new Map() };
+  const { plateJobs, barJobs } = routeParts(cfg, collect);
+
+  parts.forEach(p => {
+    const el = document.getElementById('route-' + p.id);
+    const r = collect.routes.get(p.id);
+    if (el && r){ el.className = 'route ' + r[0]; el.textContent = r[1]; }
+    const sw = document.getElementById('stack-' + p.id);
+    if (sw) sw.disabled = !!(r && r[0] === 'bar');
+  });
+
+  // plates
+  const plateResults = [];
+  plateStocks.forEach((stock, si) => {
+    const jobs = plateJobs[si];
+    const uw = stock.L - 2*cfg.edge + cfg.spacing;
+    const uh = stock.W - 2*cfg.edge + cfg.spacing;
+    if (!jobs.length){ plateResults.push({ stock, si, bins:[], sections:[] }); return; }
+    if (uw <= 0 || uh <= 0){
+      collect.problems.push(`Plate P${si+1}: edge margin too large for the plate size.`);
+      plateResults.push({ stock, si, bins:[], sections:[] });
+      return;
+    }
+    const sections = buildSections(stock, jobs, cfg, cfg.sets);
+    const pk = packAll(sections, uw, uh);
+    pk.oversize.forEach(it => collect.problems.push(
+      `${it.layers[0].name}: footprint ${it.FW}×${it.FH} mm plus spacing does not fit on an empty plate P${si+1}.`));
+    plateResults.push({ stock, si, bins:pk.bins, sections });
+  });
+
+  // full sets from one plate (only meaningful with a single plate type)
+  let maxSetsOne = null;
+  if (plateStocks.length === 1 && plateJobs[0].length){
+    maxSetsOne = 0;
+    const stock = plateStocks[0];
+    const uw = stock.L - 2*cfg.edge + cfg.spacing, uh = stock.W - 2*cfg.edge + cfg.spacing;
+    if (uw > 0 && uh > 0){
+      for (let s=1; s<=200; s++){
+        const secs = buildSections(stock, plateJobs[0], cfg, s);
+        const r = packAll(secs, uw, uh);
+        if (r.oversize.length || r.bins.length > 1) break;
+        maxSetsOne = s;
+      }
+    }
+  }
+
+  // bars
+  const barResults = barStocks.map((stock, bi) => packBarType(stock, barJobs[bi], cfg, cfg.sets));
+
+  // costs
+  const costRows = [];
+  let totalCost = 0;
+  plateResults.forEach(r => {
+    if (!r.bins.length) return;
+    const kg = r.stock.L*r.stock.W*r.stock.T*densityOf(r.stock.mat)*1e-6;
+    const line = r.bins.length * kg * r.stock.cost;
+    totalCost += line;
+    costRows.push({ label:`Plate P${r.si+1}`, size:`${r.stock.L} × ${r.stock.W} × ${r.stock.T}`, mat:r.stock.mat,
+      qty:r.bins.length, unitKg:kg, rate:r.stock.cost, total:line });
+  });
+  barResults.forEach((r, bi) => {
+    if (!r.bars.length) return;
+    const kg = Math.PI/4*r.stock.dia*r.stock.dia*r.stock.len*densityOf(r.stock.mat)*1e-6;
+    const line = r.bars.length * kg * r.stock.cost;
+    totalCost += line;
+    costRows.push({ label:`Bar B${bi+1}`, size:`Ø${r.stock.dia} × ${r.stock.len}`, mat:r.stock.mat,
+      qty:r.bars.length, unitKg:kg, rate:r.stock.cost, total:line });
+  });
+
+  lastResult = { cfg, plateResults, barResults, costRows, totalCost, maxSetsOne,
+    problems: collect.problems, infos: collect.infos };
+  renderResults();
+}
+
+/* ------------------------------- rendering ------------------------------- */
+function secLabel(i){ return String.fromCharCode(65 + (i % 26)) + (i >= 26 ? Math.floor(i/26) : ''); }
+
+function renderResults(){
+  const { cfg, plateResults, barResults, costRows, totalCost, maxSetsOne, problems, infos } = lastResult;
+
+  const partVol = pc => (pc.shape === 'circle' ? Math.PI/4*pc.fw*pc.fw : pc.fw*pc.fh) * pc.t;
+  let totalPlates = 0, totalParts = 0, utilSum = 0, utilN = 0, plateKgTotal = 0;
+  plateResults.forEach(r => {
+    totalPlates += r.bins.length;
+    const plateVol = r.stock.L * r.stock.W * r.stock.T;
+    const kg = plateVol*densityOf(r.stock.mat)*1e-6;
+    plateKgTotal += r.bins.length * kg;
+    r.bins.forEach(b => {
+      let v = 0;
+      b.used.forEach(u => u.item.layers.forEach(l => l.parts.forEach(pp => { v += partVol(pp.pc); totalParts++; })));
+      utilSum += v/plateVol; utilN++;
+    });
+  });
+  const avgUtil = utilN ? utilSum/utilN : 0;
+  let totalBars = 0, barLenTotal = 0, barKgTotal = 0, barPieces = 0;
+  barResults.forEach(r => {
+    totalBars += r.bars.length;
+    barLenTotal += r.totalLen;
+    barPieces += r.pieces.length;
+    barKgTotal += r.bars.length * Math.PI/4*r.stock.dia*r.stock.dia*r.stock.len*densityOf(r.stock.mat)*1e-6;
+  });
+  const kg1 = x => x >= 100 ? Math.round(x).toLocaleString() : x.toFixed(1);
+
+  const stats = [
+    { v: totalPlates, l:'Plates Needed', d:`for ${cfg.sets} set${cfg.sets>1?'s':''} across ${plateStocks.length} type${plateStocks.length>1?'s':''}` },
+    ...(maxSetsOne !== null ? [{ v: maxSetsOne, l:'Full Sets per Plate', d: maxSetsOne===0 ? 'one set exceeds a single plate' : 'complete sets from one plate' }] : []),
+    { v: (avgUtil*100).toFixed(1) + '%', l:'Volume Utilization', d:'RM part volume over plate volume' },
+    { v: (barLenTotal/1000).toFixed(2) + ' m', l:'Bar Length', d:`${barPieces} pieces incl. ${cfg.barCut} mm cut-off` },
+    { v: totalBars, l:'Bars to Buy', d: barResults.filter(r=>r.bars.length).map((r)=>`${r.bars.length} × Ø${r.stock.dia}`).join(' · ') || 'none' },
+    { v: kg1(plateKgTotal) + ' kg', l:'Plate Mass', d:'total purchased' },
+    { v: kg1(barKgTotal) + ' kg', l:'Bar Mass', d:'total purchased' },
+    { v: kg1((plateKgTotal + barKgTotal)/cfg.sets) + ' kg', l:'Mass per Set', d:'purchased RM ÷ sets' },
+    { v: inr(totalCost/cfg.sets), l:'Cost per Set', d:'total RM cost ÷ sets' },
+    { v: inr(totalCost), l:'Total RM Cost', d:'plates + bars' },
+  ];
+  document.getElementById('statCards').innerHTML = stats.map(s =>
+    `<div class="stat"><div class="v">${s.v}</div><div class="l">${s.l}</div><div class="d">${s.d}</div></div>`).join('');
+
+  // cost breakdown
+  let ct = `<tr><th>Stock</th><th>Size (mm)</th><th>Material</th><th>Qty</th><th>Unit Mass</th><th>Rate</th><th>Line Total</th></tr>`;
+  costRows.forEach(r => {
+    ct += `<tr><td>${r.label}</td><td>${r.size}</td><td>${r.mat}</td><td>${r.qty}</td>
+      <td>${kg1(r.unitKg)} kg</td><td>${inr(r.rate)}/kg</td><td>${inr(r.total)}</td></tr>`;
+  });
+  ct += `<tr class="total"><td colspan="6">Total raw material cost</td><td>${inr(totalCost)}</td></tr>`;
+  document.getElementById('costTable').innerHTML = costRows.length ? ct : '';
+
+  const msgs = [];
+  problems.forEach(p => msgs.push(`<div class="msg err">${escapeHtml(p)}</div>`));
+  infos.forEach(p => msgs.push(`<div class="msg info">${escapeHtml(p)}</div>`));
+  document.getElementById('messages').innerHTML = msgs.join('');
+
+  // plate drawings
+  document.getElementById('slabSub').textContent =
+    `${totalPlates} plate${totalPlates!==1?'s':''} · ${totalParts} parts · ${cfg.sets} sets · ${cfg.mode==='serial'?'serial order':'optimized'}`;
+  const area = document.getElementById('slabArea');
+  area.innerHTML = '';
+  let plateNo = 0;
+  plateResults.forEach(r => {
+    r.bins.forEach(b => {
+      plateNo++;
+      let v = 0, layerCount = 0;
+      b.used.forEach(u => u.item.layers.forEach(l => l.parts.forEach(pp => { v += partVol(pp.pc); layerCount++; })));
+      const util = v/(r.stock.L*r.stock.W*r.stock.T);
+      const ns = [];
+      b.used.forEach(u => { if (u.item.setNo > 0) ns.push(u.item.setNo); });
+      const sr = ns.length ? (Math.min(...ns)===Math.max(...ns) ? `Set ${ns[0]}` : `Sets ${Math.min(...ns)}–${Math.max(...ns)}`) : '';
+      // assign section letters for stacked sections on this plate
+      let sIdx = 0;
+      b.used.forEach(u => { u.item.secId = u.item.layers.length > 1 ? secLabel(sIdx++) : null; });
+      const div = document.createElement('div');
+      div.className = 'slabCard';
+      div.innerHTML = `<div class="slabHead"><span class="t">Plate ${plateNo} <span style="color:var(--muted);font-weight:400">· P${r.si+1} ${r.stock.L}×${r.stock.W}×${r.stock.T} · ${escapeHtml(r.stock.mat)}</span></span>
+        <span class="u">${sr ? sr + ' · ' : ''}utilization ${(util*100).toFixed(1)}% · ${b.used.length} sections · ${layerCount} parts</span></div>`;
+      div.insertAdjacentHTML('beforeend', plateSVG(b, r.stock, cfg));
+      // stacked-section side views
+      const stacked = b.used.filter(u => u.item.layers.length > 1);
+      if (stacked.length){
+        let row = `<div class="stackRow">`;
+        stacked.forEach(u => { row += sectionDetailHTML(u.item, r.stock, cfg); });
+        row += `</div>`;
+        div.insertAdjacentHTML('beforeend', row);
+      }
+      area.appendChild(div);
+    });
+  });
+  if (!plateNo) area.innerHTML = '<p class="note">Nothing to place on plates.</p>';
+
+  // legend
+  const seen = new Map();
+  plateResults.forEach(r => r.bins.forEach(b => b.used.forEach(u =>
+    u.item.layers.forEach(l => l.parts.forEach(pp => { if (!seen.has(pp.pc.partIdx)) seen.set(pp.pc.partIdx, pp.pc); })))));
+  document.getElementById('legend').innerHTML = [...seen.entries()].map(([idx, pc]) =>
+    `<span><span class="sw2" style="background:${colorFor(idx)};border-color:${strokeFor(idx)}"></span>${escapeHtml(pc.name)}</span>`).join('');
+
+  renderBars(cfg, barResults);
+  populate3D();
+}
+
+function plateSVG(bin, stock, cfg){
+  const L = stock.L, W = stock.W, pad = 8;
+  let s = `<svg class="slab" viewBox="${-pad} ${-pad} ${L+2*pad} ${W+2*pad}" preserveAspectRatio="xMidYMid meet">`;
+  s += `<rect x="0" y="0" width="${L}" height="${W}" fill="#fcfdff" stroke="#9aa6b5" stroke-width="2"/>`;
+  bin.used.forEach(u => {
+    const x = cfg.edge + u.x, y = cfg.edge + u.y;
+    const w = u.w - cfg.spacing, h = u.h - cfg.spacing;
+    const it = u.item;
+    const base = it.layers[0].parts[0].pc;
+    const layersTip = it.layers.map((l,k) =>
+      `S${k+1} (${l.t} mm): ${l.parts.map(pp => pp.pc.name).join(', ')}`).join('\n');
+    const tip = (it.layers.length>1 ? `Section ${it.secId} — ${it.layers.length} slices\n` : '') + layersTip +
+      (it.setNo ? `\nSet ${it.setNo}` : '') + `\nat X ${Math.round(x)}, Y ${Math.round(y)}`;
+    const fill = colorFor(base.partIdx), stroke = strokeFor(base.partIdx);
+    if (it.baseShape === 'circle'){
+      s += `<circle cx="${x+w/2}" cy="${y+h/2}" r="${Math.min(w,h)/2}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"><title>${escapeHtml(tip)}</title></circle>`;
+    } else {
+      s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"><title>${escapeHtml(tip)}</title></rect>`;
+    }
+    const multi = it.layers.length > 1;
+    const line1 = shortName(base.name) + (base.setNo && !multi ? ` · S${base.setNo}` : '');
+    const line2 = multi ? `⧉ ${it.layers.length} slices · Sec ${it.secId}${it.setNo?' · S'+it.setNo:''}` : (base.pn || '');
+    let fs = Math.min(h*0.26, (w*1.6)/Math.max(4, line1.length), 24);
+    if (fs >= 8){
+      const cy = y + h/2;
+      s += `<text x="${x+w/2}" y="${cy}" font-size="${fs.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#22303e" style="pointer-events:none;font-weight:600">${escapeHtml(line1)}</text>`;
+      const fs2 = Math.min(fs*0.78, h*0.18);
+      if (line2 && fs2 >= 7 && h > fs + fs2 + 8){
+        s += `<text x="${x+w/2}" y="${cy + fs*0.95}" font-size="${fs2.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#54677c" style="pointer-events:none">${escapeHtml(line2)}</text>`;
+      }
+    } else if (multi && Math.min(w,h) > 18){
+      const fsb = Math.min(Math.min(w,h)*0.4, 16);
+      s += `<text x="${x+w/2}" y="${y+h/2}" font-size="${fsb}" text-anchor="middle" dominant-baseline="middle" fill="#22303e" style="pointer-events:none;font-weight:700">${it.secId}</text>`;
+    }
+  });
+  s += `</svg>`;
+  return s;
+}
+function shortName(n){ return n.length > 24 ? n.slice(0, 23) + '…' : n; }
+
+/* Section detail: front elevation (OP2 slicing) + a 2D cutting plan per slice (OP3). */
+function sectionDetailHTML(sec, stock, cfg){
+  const T = stock.T, FW = sec.FW, FH = sec.FH, pad = 4;
+  // ---- elevation (viewed along FH): parts drawn at their real x positions ----
+  let ev = `<rect x="0" y="0" width="${FW}" height="${T}" fill="#fafafa" stroke="#9aa6b5" stroke-width="1.5"/>`;
+  ev += `<rect x="0" y="${T-cfg.skin}" width="${FW}" height="${cfg.skin}" fill="#ececf0"/>`;
+  let y = T - cfg.skin;
+  sec.layers.forEach((l, k) => {
+    const ly = y - l.t;
+    l.parts.forEach(pp => {
+      ev += `<rect x="${pp.x}" y="${ly}" width="${pp.w}" height="${l.t}" fill="${colorFor(pp.pc.partIdx)}" stroke="${strokeFor(pp.pc.partIdx)}" stroke-width="1"><title>${escapeHtml(`S${k+1}: ${pp.pc.name} × ${pp.pc.t} mm`)}</title></rect>`;
+    });
+    const lbl = `S${k+1}`;
+    const fsn = Math.min(l.t*0.65, 14);
+    if (fsn >= 7) ev += `<text x="${-8}" y="${ly + l.t/2}" font-size="${fsn}" text-anchor="end" dominant-baseline="middle" fill="#6e6e73">${lbl}</text>`;
+    y = ly;
+    if (k < sec.layers.length - 1){
+      ev += `<rect x="0" y="${y-cfg.gap}" width="${FW}" height="${cfg.gap}" fill="#d5d8de"><title>slice spacing ${cfg.gap} mm</title></rect>`;
+      y -= cfg.gap;
+    }
+  });
+  if (y > 0) ev += `<rect x="0" y="0" width="${FW}" height="${y}" fill="#f4f4f6"/>`;
+  const evW = Math.max(110, Math.min(230, FW*0.5));
+  let html = `<div class="stackBox"><div class="st">Section ${sec.secId} · ${FW}×${FH} · ${sec.layers.length} slices${sec.setNo?' · Set '+sec.setNo:''}</div>
+    <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
+    <div><div style="font-size:10px;color:var(--muted);margin-bottom:2px">Elevation</div>
+    <svg viewBox="${-30-pad} ${-pad} ${FW+34+2*pad} ${T+2*pad}" style="width:${evW}px;height:auto;display:block">${ev}</svg></div>`;
+  // ---- per-slice plans ----
+  sec.layers.forEach((l, k) => {
+    let pl = '';
+    if (sec.baseShape === 'circle')
+      pl += `<circle cx="${FW/2}" cy="${FH/2}" r="${FW/2}" fill="#fafafa" stroke="#9aa6b5" stroke-width="1.5"/>`;
+    else
+      pl += `<rect x="0" y="0" width="${FW}" height="${FH}" fill="#fafafa" stroke="#9aa6b5" stroke-width="1.5"/>`;
+    l.parts.forEach(pp => {
+      const pc = pp.pc;
+      const tipp = `${pc.name}${pc.pn ? ' · ' + pc.pn : ''} — ${pc.shape==='circle'?'Ø'+pc.fw:pp.w+'×'+pp.h} × ${pc.t} mm`;
+      if (pc.shape === 'circle')
+        pl += `<circle cx="${pp.x+pp.w/2}" cy="${pp.y+pp.h/2}" r="${Math.min(pp.w,pp.h)/2}" fill="${colorFor(pc.partIdx)}" stroke="${strokeFor(pc.partIdx)}" stroke-width="1"><title>${escapeHtml(tipp)}</title></circle>`;
+      else
+        pl += `<rect x="${pp.x}" y="${pp.y}" width="${pp.w}" height="${pp.h}" fill="${colorFor(pc.partIdx)}" stroke="${strokeFor(pc.partIdx)}" stroke-width="1"><title>${escapeHtml(tipp)}</title></rect>`;
+      const lbl = shortName(pc.name);
+      const fs = Math.min(pp.h*0.3, (pp.w*1.7)/Math.max(4,lbl.length), FH*0.14);
+      if (fs >= 7)
+        pl += `<text x="${pp.x+pp.w/2}" y="${pp.y+pp.h/2}" font-size="${fs.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#22303e">${escapeHtml(lbl)}</text>`;
+    });
+    const plW = Math.max(80, Math.min(190, FW*0.42));
+    html += `<div><div style="font-size:10px;color:var(--muted);margin-bottom:2px">Slice ${k+1} · ${l.t} mm${l.base?' (base)':''}</div>
+      <svg viewBox="${-pad} ${-pad} ${FW+2*pad} ${FH+2*pad}" style="width:${plW}px;height:auto;display:block">${pl}</svg></div>`;
+  });
+  html += `</div></div>`;
+  return html;
+}
+
+function renderBars(cfg, barResults){
+  const active = barResults.filter(r => r.pieces.length);
+  document.getElementById('barSub').textContent =
+    barStocks.map((s,i)=>`B${i+1}: Ø${s.dia}×${s.len}`).join(' · ') || 'no bar types defined';
+  const tbl = document.getElementById('barTable');
+  if (!active.length){
+    tbl.innerHTML = '<tr><td class="note">No parts routed to round bars.</td></tr>';
+    document.getElementById('barViz').innerHTML = '';
+    document.getElementById('barLegend').innerHTML = '';
+    document.getElementById('barNote').textContent = '';
+    return;
+  }
+  let rows = `<tr><th>Part</th><th>Part Number</th><th>RM Piece</th><th>Bar</th><th>Qty / Set</th><th>Pieces</th><th>Subtotal</th></tr>`;
+  let grandLen = 0, grandBars = 0, pieceCount = 0;
+  active.forEach(r => {
+    const bi = barStocks.indexOf(r.stock);
+    const byPart = new Map();
+    r.pieces.forEach(pc => {
+      const k = pc.idx;
+      byPart.set(k, (byPart.get(k)||0) + 1);
+    });
+    byPart.forEach((n, idx) => {
+      const p = parts[idx];
+      const rd = rmDims(p);
+      rows += `<tr><td>${escapeHtml(p.name)}</td><td>${escapeHtml(p.pn||'')}</td><td>Ø${rd.dia} × ${rd.len} mm</td>
+        <td>B${bi+1} (Ø${r.stock.dia})</td><td>${p.qty}</td><td>${n}</td><td>${(n*(rd.len+cfg.barCut)).toLocaleString()} mm</td></tr>`;
+    });
+    grandLen += r.totalLen; grandBars += r.bars.length; pieceCount += r.pieces.length;
+  });
+  rows += `<tr class="total"><td colspan="6">Total length required</td><td>${grandLen.toLocaleString()} mm (${(grandLen/1000).toFixed(2)} m)</td></tr>`;
+  rows += `<tr class="total"><td colspan="6">Bars to buy</td><td>${active.map(r=>`${r.bars.length} × Ø${r.stock.dia}`).join(' + ')}</td></tr>`;
+  tbl.innerHTML = rows;
+
+  // one row per physical bar, grouped by type
+  let html = '';
+  active.forEach(r => {
+    const bi = barStocks.indexOf(r.stock);
+    const rowH = 46, lblW = 150;
+    let svg = '';
+    r.bars.forEach((bar, k) => {
+      const y = k * rowH;
+      svg += `<text x="0" y="${y+20}" font-size="14" fill="#6e6e73">Bar ${k+1}</text>`;
+      svg += `<rect x="${lblW}" y="${y}" width="${r.stock.len}" height="30" fill="#f2f2f7" stroke="#d9d9de"/>`;
+      let x = lblW;
+      bar.pieces.forEach(pc => {
+        svg += `<rect x="${x}" y="${y}" width="${pc.len}" height="30" fill="${colorFor(pc.idx)}" stroke="${strokeFor(pc.idx)}"><title>${escapeHtml(pc.name)} — Ø${pc.dia}×${pc.len}</title></rect>`;
+        if (pc.len > 130) svg += `<text x="${x+pc.len/2}" y="${y+20}" font-size="13" text-anchor="middle" fill="#22303e">Ø${pc.dia}×${pc.len}</text>`;
+        x += pc.len;
+        svg += `<rect x="${x}" y="${y}" width="${cfg.barCut}" height="30" fill="#d9d9de"><title>cut-off ${cfg.barCut} mm</title></rect>`;
+        x += cfg.barCut;
+      });
+      const left = r.stock.len - bar.used;
+      if (left > 130) svg += `<text x="${x + left/2}" y="${y+20}" font-size="13" text-anchor="middle" fill="#a5a5aa">${Math.round(left)} mm spare</text>`;
+    });
+    html += `<div class="barTypeBlock"><h3>B${bi+1} · Ø${r.stock.dia} × ${r.stock.len} mm · ${escapeHtml(r.stock.mat)} · ${r.bars.length} bar${r.bars.length!==1?'s':''}</h3>
+      <svg viewBox="-4 -4 ${lblW+r.stock.len+12} ${r.bars.length*rowH+4}" style="width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:12px">${svg}</svg></div>`;
+  });
+  document.getElementById('barViz').innerHTML = html;
+
+  const seen = new Map();
+  active.forEach(r => r.pieces.forEach(pc => { if (!seen.has(pc.idx)) seen.set(pc.idx, pc); }));
+  document.getElementById('barLegend').innerHTML = [...seen.entries()].map(([idx, pc]) =>
+    `<span><span class="sw2" style="background:${colorFor(idx)};border-color:${strokeFor(idx)}"></span>${escapeHtml(pc.name)}</span>`).join('');
+  document.getElementById('barNote').textContent =
+    `${pieceCount} pieces including a ${cfg.barCut} mm cut-off per piece.`;
+}
+
+/* ------------------------------- DXF export ------------------------------ */
+function exportDXF(){
+  if (!lastResult) recalc();
+  const { cfg, plateResults, barResults, totalCost } = lastResult;
+  const allBins = [];
+  plateResults.forEach(r => r.bins.forEach(b => allBins.push({ bin:b, stock:r.stock, si:r.si })));
+  if (!allBins.length){ alertMsg('Nothing to export: no plate layout.'); return; }
+
+  const D = [];
+  const P = (...a) => a.forEach(v => D.push(String(v)));
+  const fx = n => (Math.round(n*1000)/1000).toString();
+  const line = (layer,x1,y1,x2,y2) => P(0,'LINE',8,layer,10,fx(x1),20,fx(y1),30,0,11,fx(x2),21,fx(y2),31,0);
+  const rect = (layer,x,y,w,h) => { line(layer,x,y,x+w,y); line(layer,x+w,y,x+w,y+h); line(layer,x+w,y+h,x,y+h); line(layer,x,y+h,x,y); };
+  const circle = (layer,cx,cy,r) => P(0,'CIRCLE',8,layer,10,fx(cx),20,fx(cy),30,0,40,fx(r));
+  const textL = (layer,x,y,h,str) => P(0,'TEXT',8,layer,10,fx(x),20,fx(y),30,0,40,fx(h),1,str);
+  const textC = (layer,x,y,h,str,rot) => {
+    P(0,'TEXT',8,layer,10,fx(x),20,fx(y),30,0,40,fx(h),1,str);
+    if (rot) P(50,fx(rot));
+    P(72,1,11,fx(x),21,fx(y),31,0,73,2);
+  };
+
+  P(0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1009',0,'ENDSEC');
+  P(0,'SECTION',2,'TABLES');
+  P(0,'TABLE',2,'LTYPE',70,1,
+    0,'LTYPE',2,'CONTINUOUS',70,0,3,'Solid line',72,65,73,0,40,0,
+    0,'ENDTAB');
+  const layers = [['BORDER',7],['PLATE',7],['PARTS',5],['BALLOON',3],['ANNOT',7],['DIMS',1],['TABLE',7],['SLICE',6]];
+  P(0,'TABLE',2,'LAYER',70,layers.length);
+  layers.forEach(([n,c]) => P(0,'LAYER',2,n,70,0,62,c,6,'CONTINUOUS'));
+  P(0,'ENDTAB',0,'ENDSEC');
+  P(0,'SECTION',2,'ENTITIES');
+
+  // item numbers
+  const itemNo = new Map();
+  let seq = 0;
+  parts.forEach((p, idx) => {
+    const used = allBins.some(({bin}) => bin.used.some(u =>
+      u.item.layers.some(l => l.parts.some(pp => pp.pc.partIdx === idx))));
+    if (used) itemNo.set(idx, ++seq);
+  });
+
+  const maxL = Math.max(...allBins.map(x => x.stock.L));
+  let yTop = 0;          // cursor: top of current plate block
+  let plateNo = 0;
+  let dimsDrawn = false;
+
+  allBins.forEach(({bin, stock, si}) => {
+    plateNo++;
+    const L = stock.L, W = stock.W;
+    const top = yTop - 320;              // caption + dim space above plate
+    const bot = top - W;
+    rect('PLATE', 0, bot, L, W);
+    let usedVol = 0;
+    bin.used.forEach(u => u.item.layers.forEach(l => l.parts.forEach(pp => {
+      const pc = pp.pc;
+      usedVol += (pc.shape === 'circle' ? Math.PI/4*pc.fw*pc.fw : pc.fw*pc.fh) * pc.t;
+    })));
+    const ns = [];
+    bin.used.forEach(u => { if (u.item.setNo > 0) ns.push(u.item.setNo); });
+    const setsTxt = ns.length ? `  -  SETS ${Math.min(...ns)} TO ${Math.max(...ns)}` : '';
+    textL('ANNOT', 0, top + 200, 44,
+      `PLATE ${plateNo} OF ${allBins.length}  (P${si+1}: ${L} X ${W} X ${stock.T} ${stock.mat.toUpperCase()})${setsTxt}  -  OP1 PROFILE CUT  -  VOLUME UTILIZATION ${(usedVol/(L*W*stock.T)*100).toFixed(1)}%`);
+
+    // dims on the first plate only
+    if (!dimsDrawn){
+      const tick = (x,y) => line('DIMS', x-13, y-13, x+13, y+13);
+      line('DIMS', 0, top, 0, top + 120); line('DIMS', L, top, L, top + 120);
+      line('DIMS', 0, top + 95, L, top + 95); tick(0, top+95); tick(L, top+95);
+      textC('DIMS', L/2, top + 135, 40, String(L));
+      line('DIMS', 0, top, -120, top); line('DIMS', 0, bot, -120, bot);
+      line('DIMS', -95, top, -95, bot); tick(-95, top); tick(-95, bot);
+      textC('DIMS', -150, (top+bot)/2, 40, String(W), 90);
+      dimsDrawn = true;
+    }
+
+    // sections
+    let sIdx = 0;
+    bin.used.forEach(u => { u.item.secId = u.item.layers.length > 1 ? secLabel(sIdx++) : null; });
+    bin.used.forEach(u => {
+      const x = cfg.edge + u.x;
+      const w = u.w - cfg.spacing, h = u.h - cfg.spacing;
+      const y = top - (cfg.edge + u.y) - h;
+      const it = u.item, base = it.layers[0].parts[0].pc;
+      if (it.baseShape === 'circle') circle('PARTS', x+w/2, y+h/2, Math.min(w,h)/2);
+      else rect('PARTS', x, y, w, h);
+      const cx = x + w/2, cy = y + h/2;
+      const r = Math.max(11, Math.min(Math.min(w,h)*0.36, 42));
+      circle('BALLOON', cx, cy, r);
+      textC('BALLOON', cx, cy, r*0.95, String(itemNo.get(base.partIdx) || '?'));
+      const ann = [];
+      if (it.secId) ann.push(`SEC ${it.secId} (${it.layers.length} SLICES)`);
+      else if (base.setNo) ann.push(`S${base.setNo}`);
+      if (ann.length && h >= 110 && w >= 150) textC('ANNOT', cx, cy - r - 24, 19, ann.join('  '));
+    });
+
+    // OP2 slicing + OP3 slice cutting plans for stacked sections
+    const stacked = bin.used.filter(u => u.item.layers.length > 1);
+    let extra = 0;
+    if (stacked.length){
+      const svTop = bot - 130;
+      textL('ANNOT', 0, svTop + 40, 34,
+        `PLATE ${plateNo} - OP2 SLICING (WIRE CUT) AND OP3 SLICE CUTTING PLANS, SCALE 1:1`);
+      let sx = 0, sy = svTop, rowMaxH = 0;
+      stacked.forEach(u => {
+        const sec = u.item, T = stock.T, FW = sec.FW, FH = sec.FH;
+        const n = sec.layers.length;
+        const title = `SEC ${sec.secId}: ${FW} X ${FH} - ${n} SLICES${sec.setNo?' - SET '+sec.setNo:''}`;
+        const blockW = Math.max(FW + 90 + n*(FW + 90), title.length*20 + 60);
+        const blockH = Math.max(T, FH) + 110;
+        if (sx + blockW > maxL + 800){ sx = 0; sy -= rowMaxH + 120; rowMaxH = 0; }
+        const bx = sx, byTop = sy - 60;
+        textL('ANNOT', bx, byTop + 16, 26, title);
+        // elevation
+        rect('SLICE', bx, byTop - T, FW, T);
+        let yy = byTop - T + cfg.skin;
+        sec.layers.forEach((l, k) => {
+          l.parts.forEach(pp => rect('PARTS', bx + pp.x, yy, pp.w, l.t));
+          const th = Math.max(9, Math.min(16, l.t*0.5));
+          textL('ANNOT', bx - 12 - th*2.2, yy + l.t/2 - th/2, th, `S${k+1}`);
+          yy += l.t;
+          if (k < n - 1){
+            line('SLICE', bx - 30, yy + cfg.gap/2, bx + FW + 30, yy + cfg.gap/2);
+            textL('SLICE', bx + FW + 36, yy + cfg.gap/2 - 7, 14, `WIRE CUT ${k+1}`);
+            yy += cfg.gap;
+          }
+        });
+        // slice plans
+        let px = bx + FW + 170;
+        sec.layers.forEach((l, k) => {
+          const py = byTop;                      // top edge of plan
+          textL('ANNOT', px, py + 16, 22, `SLICE ${k+1} - ${l.t} MM${l.base?' (BASE)':''}`);
+          if (sec.baseShape === 'circle') circle('SLICE', px + FW/2, py - FH/2, FW/2);
+          else rect('SLICE', px, py - FH, FW, FH);
+          l.parts.forEach(pp => {
+            const pyy = py - pp.y - pp.h;        // plan y measured from top
+            const pc = pp.pc;
+            if (pc.shape === 'circle') circle('PARTS', px + pp.x + pp.w/2, pyy + pp.h/2, Math.min(pp.w, pp.h)/2);
+            else rect('PARTS', px + pp.x, pyy, pp.w, pp.h);
+            const rr = Math.max(9, Math.min(Math.min(pp.w, pp.h)*0.32, 34));
+            circle('BALLOON', px + pp.x + pp.w/2, pyy + pp.h/2, rr);
+            textC('BALLOON', px + pp.x + pp.w/2, pyy + pp.h/2, rr*0.95, String(itemNo.get(pc.partIdx) || '?'));
+          });
+          px += FW + 90;
+        });
+        rowMaxH = Math.max(rowMaxH, blockH);
+        sx += blockW + 160;
+      });
+      extra = (svTop - (sy - rowMaxH - 40)) + 60;
+    }
+    yTop = bot - (stacked.length ? extra + 140 : 60);
+  });
+
+  // ---- parts list ----
+  const cols = [
+    { w:120, t:'ITEM' }, { w:660, t:'DESCRIPTION' }, { w:460, t:'PART NO' },
+    { w:520, t:'RM SIZE (MM)' }, { w:200, t:'QTY/SET' }, { w:200, t:'PCS' },
+  ];
+  const tblW = cols.reduce((a,c) => a + c.w, 0);
+  const rowH = 64, tx0 = maxL + 320, ty0 = -80;
+  const bomRows = [];
+  parts.forEach((p, idx) => {
+    if (!itemNo.has(idx)) return;
+    let pcs = 0;
+    allBins.forEach(({bin}) => bin.used.forEach(u =>
+      u.item.layers.forEach(l => l.parts.forEach(pp => { if (pp.pc.partIdx === idx) pcs++; }))));
+    const rd = rmDims(p);
+    const size = p.type === 'round' ? `DIA ${rd.dia} X ${rd.len}` : rd.join(' X ');
+    bomRows.push([String(itemNo.get(idx)), p.name.toUpperCase(), (p.pn||'').toUpperCase(), size, String(p.qty), String(pcs)]);
+  });
+  textL('TABLE', tx0, ty0 + 30, 40, 'PARTS LIST (PLATE)');
+  const nRows = bomRows.length + 1;
+  for (let r=0; r<=nRows; r++) line('TABLE', tx0, ty0 - r*rowH, tx0 + tblW, ty0 - r*rowH);
+  let cx2 = tx0;
+  for (let c=0; c<=cols.length; c++){
+    line('TABLE', cx2, ty0, cx2, ty0 - nRows*rowH);
+    if (c < cols.length) cx2 += cols[c].w;
+  }
+  const cellText = (r, c, str, h) => {
+    let x = tx0;
+    for (let k=0;k<c;k++) x += cols[k].w;
+    textL('TABLE', x + 18, ty0 - r*rowH - 46, h || 26, str);
+  };
+  cols.forEach((c, ci) => cellText(0, ci, c.t, 26));
+  bomRows.forEach((row, ri) => row.forEach((cell, ci) => cellText(ri+1, ci, cell, 24)));
+  textL('TABLE', tx0, ty0 - nRows*rowH - 44, 22,
+    'OP1: PROFILE CUT (PLAN).  OP2: WIRE-CUT SLICING.  OP3: SLICE CUTTING PLANS.  SECTIONS MARKED A, B, C... ARE DETAILED UNDER EACH PLATE.');
+
+  // ---- title block ----
+  const tbW = tblW, tbRow = 76, tbRows = 6;
+  const tbX = tx0, tbY = ty0 - nRows*rowH - 130;
+  rect('BORDER', tbX, tbY - tbRows*tbRow, tbW, tbRows*tbRow);
+  for (let r=1; r<tbRows; r++) line('BORDER', tbX, tbY - r*tbRow, tbX + tbW, tbY - r*tbRow);
+  line('BORDER', tbX + tbW*0.55, tbY - (tbRows-1)*tbRow, tbX + tbW*0.55, tbY - tbRow);
+  const tbText = (r, half, str, h) => {
+    const x = half === 0 ? tbX + 24 : tbX + tbW*0.55 + 24;
+    textL('ANNOT', x, tbY - r*tbRow + 24, h || 28, str);
+  };
+  const barsTxt = barResults.filter(r=>r.bars.length).map(r=>`${r.bars.length} X DIA${r.stock.dia}`).join(', ') || 'NONE';
+  tbText(1, 0, 'PLATE NESTING LAYOUT', 42);
+  tbText(2, 0, `PLATE TYPES: ${plateResults.filter(r=>r.bins.length).map(r=>`P${r.si+1} (${r.stock.L}X${r.stock.W}X${r.stock.T} ${r.stock.mat.toUpperCase()})`).join(', ')}`, 24);
+  tbText(2, 1, 'UNITS: MM   SCALE 1:1');
+  tbText(3, 0, `PLATES REQUIRED: ${allBins.length}   ROUND BARS: ${barsTxt}`);
+  tbText(3, 1, `SETS: ${cfg.sets}  (${cfg.mode === 'serial' ? 'SERIAL ORDER' : 'OPTIMIZED'})`);
+  tbText(4, 0, `DRAWN BY: ${(cfg.author || '-').toUpperCase()}`);
+  tbText(4, 1, `DATE: ${cfg.drawDate}`);
+  tbText(5, 0, 'APPROVED BY:');
+  tbText(6, 0, `TOTAL RM COST: ${inr(totalCost)}`);
+
+  // ---- border ----
+  const yMin = Math.min(yTop, tbY - tbRows*tbRow) - 140;
+  rect('BORDER', -320, yMin, (tx0 + tblW + 120) - (-320), 320 - yMin);
+
+  P(0,'ENDSEC',0,'EOF');
+
+  const blob = new Blob([D.join('\r\n')], {type:'application/dxf'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `nesting_${cfg.sets}sets_${allBins.length}plates.dxf`;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+function alertMsg(m){
+  const d = document.getElementById('messages');
+  d.innerHTML = `<div class="msg info">${escapeHtml(m)}</div>` + d.innerHTML;
+}
+
+/* -------------------------------- 3D view -------------------------------- */
+const state3d = { inited:false, failed:false, parts:[], explodables:[], list:[] };
+
+function init3D(){
+  if (state3d.inited) return true;
+  if (state3d.failed) return false;
+  if (typeof THREE === 'undefined'){
+    document.getElementById('view3d').innerHTML =
+      '<p class="note" style="padding:16px">The 3D viewer needs the three.js library from cdnjs — it could not be loaded (check the internet connection), so only the 2D views are available.</p>';
+    state3d.failed = true;
+    return false;
+  }
+  const cont = document.getElementById('view3d');
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  renderer.setSize(cont.clientWidth, cont.clientHeight);
+  cont.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe8ebf0);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.62));
+  const d1 = new THREE.DirectionalLight(0xffffff, 0.6); d1.position.set(0.6, 1, 0.4); scene.add(d1);
+  const d2 = new THREE.DirectionalLight(0xffffff, 0.25); d2.position.set(-0.7, 0.6, -0.5); scene.add(d2);
+  const camera = new THREE.PerspectiveCamera(40, cont.clientWidth/cont.clientHeight, 1, 200000);
+  const group = new THREE.Group(); scene.add(group);
+  Object.assign(state3d, { renderer, scene, camera, group, cont,
+    target:new THREE.Vector3(), radius:3000, theta:-1.0, phi:1.05, inited:true });
+
+  const upd = () => {
+    const { target, radius, theta, phi } = state3d;
+    camera.position.set(
+      target.x + radius*Math.sin(phi)*Math.cos(theta),
+      target.y + radius*Math.cos(phi),
+      target.z + radius*Math.sin(phi)*Math.sin(theta));
+    camera.lookAt(target);
+  };
+  state3d.updateCam = upd;
+
+  const el = renderer.domElement;
+  let drag = null;
+  el.addEventListener('mousedown', e => { drag = { x:e.clientX, y:e.clientY, btn:e.button, sh:e.shiftKey }; });
+  window.addEventListener('mouseup', () => drag = null);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    state3d.radius = Math.min(30000, Math.max(250, state3d.radius * (1 + e.deltaY*0.001)));
+    upd();
+  }, { passive:false });
+
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  const tip = document.getElementById('tip3d');
+  let hovered = null;
+  el.addEventListener('mousemove', e => {
+    if (drag){
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag.x = e.clientX; drag.y = e.clientY;
+      if (drag.btn === 2 || drag.sh){
+        const s = state3d.radius / cont.clientHeight * 1.1;
+        const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+        const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+        state3d.target.addScaledVector(right, -dx*s).addScaledVector(up, dy*s);
+      } else {
+        state3d.theta += dx*0.005;
+        state3d.phi = Math.min(1.52, Math.max(0.12, state3d.phi - dy*0.005));
+      }
+      upd();
+      return;
+    }
+    const rct = el.getBoundingClientRect();
+    mouse.set(((e.clientX-rct.left)/rct.width)*2-1, -((e.clientY-rct.top)/rct.height)*2+1);
+    ray.setFromCamera(mouse, camera);
+    const hits = ray.intersectObjects(state3d.parts);
+    if (hovered){ hovered.material.emissive && hovered.material.emissive.setHex(0); hovered = null; }
+    if (hits.length){
+      hovered = hits[0].object;
+      hovered.material.emissive && hovered.material.emissive.setHex(0x333333);
+      tip.textContent = hovered.userData.tip;
+      tip.style.left = (e.clientX - rct.left + 14) + 'px';
+      tip.style.top = (e.clientY - rct.top + 10) + 'px';
+      tip.style.display = 'block';
+      el.style.cursor = 'pointer';
+    } else {
+      tip.style.display = 'none';
+      el.style.cursor = 'grab';
+    }
+  });
+  el.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+
+  (function loop(){ requestAnimationFrame(loop); renderer.render(scene, camera); })();
+  new ResizeObserver(() => {
+    if (!cont.clientWidth) return;
+    renderer.setSize(cont.clientWidth, cont.clientHeight);
+    camera.aspect = cont.clientWidth/cont.clientHeight;
+    camera.updateProjectionMatrix();
+  }).observe(cont);
+
+  document.getElementById('plate3dSel').addEventListener('change', e => show3DPlate(+e.target.value));
+  document.getElementById('explode').addEventListener('input', applyExplode);
+  return true;
+}
+
+function clear3D(){
+  const g = state3d.group;
+  while (g.children.length){
+    const o = g.children.pop();
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) o.material.dispose();
+  }
+  state3d.parts = [];
+  state3d.explodables = [];
+}
+
+function populate3D(){
+  if (!lastResult) return;
+  if (!init3D()) return;
+  const list = [];
+  let n = 0;
+  lastResult.plateResults.forEach(r => r.bins.forEach(bin => {
+    n++;
+    list.push({ label:`Plate ${n} — P${r.si+1} ${r.stock.L}×${r.stock.W}×${r.stock.T}`, stock:r.stock, bin });
+  }));
+  state3d.list = list;
+  const sel = document.getElementById('plate3dSel');
+  const prev = +sel.value || 0;
+  sel.innerHTML = list.map((p,i) => `<option value="${i}">${escapeHtml(p.label)}</option>`).join('');
+  const idx = prev < list.length ? prev : 0;
+  sel.value = String(idx);
+  show3DPlate(idx);
+}
+
+function show3DPlate(idx){
+  if (!state3d.inited) return;
+  clear3D();
+  const info = state3d.list[idx];
+  if (!info) return;
+  const { stock, bin } = info;
+  const cfg = lastResult.cfg;
+  const g = state3d.group;
+
+  const plateGeo = new THREE.BoxGeometry(stock.L, stock.T, stock.W);
+  const plate = new THREE.Mesh(plateGeo, new THREE.MeshLambertMaterial({ color:0x90a0b4, transparent:true, opacity:0.07, depthWrite:false }));
+  plate.position.set(stock.L/2, stock.T/2, stock.W/2);
+  g.add(plate);
+  const pe = new THREE.LineSegments(new THREE.EdgesGeometry(plateGeo), new THREE.LineBasicMaterial({ color:0x55606e }));
+  pe.position.copy(plate.position);
+  g.add(pe);
+
+  bin.used.forEach(u => {
+    const sec = u.item;
+    const secX = cfg.edge + u.x, secZ = cfg.edge + u.y;
+    const sw = u.w - cfg.spacing, sh = u.h - cfg.spacing;
+    // section prism (OP1 cut) wireframe
+    const sg = new THREE.BoxGeometry(sw, stock.T, sh);
+    const wire = new THREE.LineSegments(new THREE.EdgesGeometry(sg), new THREE.LineBasicMaterial({ color:0xaeb7c2 }));
+    wire.position.set(secX + sw/2, stock.T/2, secZ + sh/2);
+    g.add(wire); sg.dispose ? null : null;
+    const rot = !!u.rot;
+    let yBase = sec.layers.length > 1 ? cfg.skin : 0;
+    sec.layers.forEach((l, k) => {
+      l.parts.forEach(pp => {
+        let lx = pp.x, lz = pp.y, lw = pp.w, lh = pp.h;
+        if (rot){ lx = pp.y; lz = pp.x; lw = pp.h; lh = pp.w; }   // transposed layout inside rotated section
+        const pc = pp.pc;
+        const mat = new THREE.MeshLambertMaterial({ color:new THREE.Color(color3d(pc.partIdx)) });
+        const geo = pc.shape === 'circle'
+          ? new THREE.CylinderGeometry(Math.min(lw,lh)/2, Math.min(lw,lh)/2, pc.t, 48)
+          : new THREE.BoxGeometry(lw, pc.t, lh);
+        const mesh = new THREE.Mesh(geo, mat);
+        const by = yBase + pc.t/2;
+        mesh.position.set(secX + lx + lw/2, by, secZ + lz + lh/2);
+        mesh.userData = { baseY:by, layer:k,
+          tip:`${pc.name}${pc.pn ? '\n' + pc.pn : ''}\n${pc.shape==='circle' ? 'Ø'+pc.fw : lw+' × '+lh} × ${pc.t} mm` +
+              `\nSlice ${k+1} of ${sec.layers.length}${sec.setNo ? ' · Set ' + sec.setNo : ''}${sec.secId ? ' · Section ' + sec.secId : ''}` };
+        g.add(mesh);
+        state3d.parts.push(mesh);
+        state3d.explodables.push(mesh);
+        const eg = new THREE.LineSegments(new THREE.EdgesGeometry(geo),
+          new THREE.LineBasicMaterial({ color:new THREE.Color(stroke3d(pc.partIdx)) }));
+        eg.position.copy(mesh.position);
+        eg.userData = { baseY:by, layer:k };
+        g.add(eg);
+        state3d.explodables.push(eg);
+      });
+      yBase += l.t + (k < sec.layers.length - 1 ? cfg.gap : 0);
+    });
+  });
+
+  state3d.target.set(stock.L/2, stock.T, stock.W/2);
+  state3d.radius = Math.max(stock.L, stock.W*2.5) * 0.85;
+  state3d.theta = -1.0; state3d.phi = 1.02;
+  applyExplode();
+  state3d.updateCam();
+}
+
+function applyExplode(){
+  if (!state3d.inited) return;
+  const e = (+document.getElementById('explode').value || 0) / 100 * 70;
+  state3d.explodables.forEach(m => { m.position.y = m.userData.baseY + m.userData.layer * e; });
+}
+
+/* --------------------------- save / open project ------------------------- */
+const SETTING_IDS = ['spacing','edge','gap','skin','barCut','sets','author','drawDate'];
+function saveProject(){
+  const state = {
+    app:'nesting-planner', version:1, mode,
+    settings: Object.fromEntries(SETTING_IDS.map(id => [id, document.getElementById(id).value])),
+    plateStocks: plateStocks.map(({id, ...s}) => s),
+    barStocks: barStocks.map(({id, ...s}) => s),
+    parts: parts.map(({id, ...p}) => p),
+  };
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const d = (document.getElementById('drawDate').value || '').replace(/-/g,'') || 'project';
+  a.download = `nesting_project_${d}.json`;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+function loadProject(state){
+  if (!state || state.app !== 'nesting-planner' || !Array.isArray(state.parts))
+    throw new Error('not a nesting planner project file');
+  mode = state.mode === 'mixed' ? 'mixed' : 'serial';
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === mode));
+  SETTING_IDS.forEach(id => {
+    if (state.settings && state.settings[id] !== undefined)
+      document.getElementById(id).value = state.settings[id];
+  });
+  plateStocks = (state.plateStocks && state.plateStocks.length ? state.plateStocks : plateStocks)
+    .map(s => Object.assign({ L:2000, W:1000, T:100, mat:'Aluminium 6061-T6', cost:800 }, s, { id:++uid }));
+  barStocks = (state.barStocks || []).map(s =>
+    Object.assign({ dia:20, len:3000, mat:'Aluminium 6061-T6', cost:800 }, s, { id:++uid }));
+  parts = state.parts.map(p =>
+    Object.assign({ name:'Part', pn:'', type:'plate', d1:0, d2:0, d3:0, m1:0, m2:0, m3:0, qty:1, stack:false }, p, { id:++uid }));
+  renderStockTables(); renderTable(); recalc();
+  alertMsg('Project loaded.');
+}
+document.getElementById('openFile').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try { loadProject(JSON.parse(rd.result)); }
+    catch(err){ alertMsg('Could not open project: ' + err.message); }
+  };
+  rd.readAsText(f);
+  e.target.value = '';
+});
+
+/* ------------------------- master stacking switch ------------------------ */
+const stackAllEl = document.getElementById('stackAll');
+let stackAllGuard = false;
+function refreshStackAll(){
+  stackAllGuard = true;
+  const n = parts.length, on = parts.filter(p => p.stack).length;
+  stackAllEl.checked = n > 0 && on === n;
+  stackAllEl.title = `${on} of ${n} parts have stacking on`;
+  stackAllGuard = false;
+}
+stackAllEl.addEventListener('change', () => {
+  if (stackAllGuard) return;
+  const allOn = parts.length && parts.every(p => p.stack);
+  const target = !allOn;                 // mixed or all-off -> all on; all-on -> all off
+  parts.forEach(p => p.stack = target);
+  renderTable(); refreshStackAll(); scheduleRecalc();
+});
+
+/* ------------------------------ auto recalc ------------------------------ */
+let timer = null;
+function scheduleRecalc(){ clearTimeout(timer); timer = setTimeout(recalc, 350); }
+['spacing','edge','gap','skin','barCut','sets'].forEach(id =>
+  document.getElementById(id).addEventListener('input', scheduleRecalc));
+
+document.getElementById('drawDate').value = new Date().toISOString().slice(0,10);
+renderStockTables();
+renderTable();
+refreshStackAll();
+recalc();
+</script>
+</body>
+</html>
